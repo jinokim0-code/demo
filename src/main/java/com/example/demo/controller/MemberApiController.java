@@ -1,5 +1,7 @@
 package com.example.demo.controller;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import java.security.Principal;
 import java.time.LocalDateTime;
 import java.util.Map;
@@ -26,7 +28,12 @@ public class MemberApiController {
 
     @GetMapping("/me") // 내 정보 API : GET /api/me (로그인 필요)
     public MemberResponse me(Principal principal) { // 반환형 Member → MemberResponse
-        Member member = memberService.findByUsername(principal.getName());
+        Member member;
+        try {
+            member = memberService.findByUsername(principal.getName());
+        } catch (IllegalArgumentException e) { // 그사이 삭제된 계정
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
         return MemberResponse.from(member); // 엔티티 대신 DTO 반환
     }
 }

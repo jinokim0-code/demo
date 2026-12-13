@@ -1,5 +1,9 @@
 package com.example.demo.model.service;
 
+import com.example.demo.model.repository.PostRepository;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.transaction.annotation.Transactional;
+import com.example.demo.model.dto.Notification;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,18 +25,23 @@ public class CommentService {
     private CommentRepository commentRepository;
     @Autowired
     private MemberRepository memberRepository;
+
     @Autowired
-    private PostService postService; // 글 찾기는 9주차 PostService 를 그대로 쓴다
+    private ApplicationEventPublisher eventPublisher;
+    @Autowired
+    private PostRepository postRepository;
 
     public List<Comment> findByPost(Post post) { // 이 글의 댓글 목록
         return commentRepository.findByPostOrderByIdAsc(post);
     }
 
+    @Transactional // [12주차 연습②] 트랜잭션이 있어야 커밋 뒤 알림 리스너가 실행된다
     public Comment write(Long postId, String content, String username) { // 댓글 쓰기
         if (content == null || content.isBlank() || content.length() > 500) {
             throw new IllegalArgumentException("댓글은 1~500자로 입력하세요.");
         }
-        Post post = postService.findById(postId); // 없는 글이면 404
+        Post post = postRepository.findByIdForUpdate(postId) // 글 삭제와 겹치지 않게 잠그고 읽는다
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "글이 존재하지 않습니다."));
         Member author = memberRepository.findByUsername(username)
                 .orElseThrow(() -> new IllegalArgumentException("회원이 존재하지 않습니다."));
         Comment comment = new Comment();
@@ -40,15 +49,25 @@ public class CommentService {
         comment.setPost(post); // 어느 글의 댓글인지
         comment.setAuthor(author); // 작성자는 서버가 정한다
         comment.setCreatedAt(LocalDateTime.now());
-        return commentRepository.save(comment); // INSERT
+        Comment saved = commentRepository.save(comment); // INSERT
+
+        String writer = post.getAuthor().getUsername();
+        if (!writer.equals(username)) { // 내 글에 내 댓글은 알림 없음
+            eventPublisher.publishEvent(new Notification(writer,
+                    author.getName() + "님이 '" + post.getTitle() + "' 에 댓글을 남겼습니다.", post.getId()));
+        }
+        return saved;
     }
 
+    @Transactional
     public void delete(Long id) { // 댓글 삭제 (본인 또는 관리자)
-        Comment comment = commentRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "댓글이 존재하지 않습니다."));
+        Comment comment = commentRepository.findById(id).orElse(null);
+        if (comment == null) {
+            return; // 이미 삭제됨
+        }
         if (!isAdmin())
             checkWriter(comment);
-        commentRepository.delete(comment); // DELETE
+        commentRepository.deleteIfExists(id); // DELETE
     }
 
     private void checkWriter(Comment comment) { // 로그인한 사람이 댓글 작성자인지 → 아니면 403

@@ -1,5 +1,6 @@
 package com.example.demo.controller;
 
+import java.util.List;
 import java.security.Principal;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -29,7 +30,10 @@ public class CartController {
 
     @GetMapping // 바구니 화면 : GET /cart (로그인 필요)
     public String cart(HttpSession session, Principal principal, Model model) {
-        model.addAttribute("cartPosts", postService.findAllById(getCart(session))); // 담은 모집글
+        List<Post> cartPosts = postService.findAllById(getCart(session));
+        // 담은 뒤 삭제된 글은 바구니에서 뺀다 (남아 있으면 확정이 계속 실패한다)
+        getCart(session).retainAll(cartPosts.stream().map(Post::getId).toList());
+        model.addAttribute("cartPosts", cartPosts); // 담은 모집글
         model.addAttribute("enrollments", enrollmentService.findMine(principal.getName())); // 단계 4 : 내 신청 내역
         return "cart"; // templates/cart.html
     }
@@ -59,6 +63,17 @@ public class CartController {
             redirect.addFlashAttribute("message", count + "개 모집글 신청이 확정되었습니다.");
         } catch (IllegalStateException e) {
             redirect.addFlashAttribute("error", e.getMessage()); // 실패 이유 (바구니는 그대로)
+        }
+        return "redirect:/cart";
+    }
+
+    // [11주차 연습①] 신청 취소 : POST /cart/enrollments/3/cancel
+    @PostMapping("/enrollments/{id}/cancel")
+    public String cancel(@PathVariable Long id, Principal principal, RedirectAttributes redirect) {
+        if (enrollmentService.cancel(id, principal.getName())) {
+            redirect.addFlashAttribute("message", "신청이 취소되었습니다.");
+        } else {
+            redirect.addFlashAttribute("error", "이미 취소된 신청입니다.");
         }
         return "redirect:/cart";
     }

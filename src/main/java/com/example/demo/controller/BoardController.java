@@ -1,7 +1,6 @@
 package com.example.demo.controller;
 
 import java.security.Principal;
-import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -22,8 +21,10 @@ public class BoardController {
 
     @GetMapping // 목록 : GET /board?page=0&keyword=스프링 (누구나)
     public String list(@RequestParam(defaultValue = "0") int page,
-            @RequestParam(required = false) String keyword, Model model) {
-        Page<Post> posts = postService.findPage(keyword, page);
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "all") String type, Model model) {
+        Page<Post> posts = postService.findPage(keyword, type, page);
+        model.addAttribute("type", type); // [10주차 연습②] 검색 범위 선택 상자
         model.addAttribute("posts", posts.getContent());
         model.addAttribute("page", posts);
         model.addAttribute("keyword", keyword); // 검색창에 검색어 유지, 페이지 링크에도 붙인다
@@ -31,12 +32,14 @@ public class BoardController {
     }
 
     @GetMapping("/my") // [연습②] 내가 쓴 글 : GET /board/my (로그인 필요)
-    public String my(Principal principal, Model model) {
+    public String my(@RequestParam(defaultValue = "0") int page, Principal principal, Model model) {
         if (principal == null) { // 로그인하지 않았으면 로그인 화면으로
             return "redirect:/login";
         }
-        List<Post> posts = postService.findMine(principal.getName());
-        model.addAttribute("posts", posts);
+        Page<Post> posts = postService.findMine(principal.getName(), page);
+        model.addAttribute("posts", posts.getContent());
+        model.addAttribute("page", posts); // [10주차 연습①] 페이지 번호
+        model.addAttribute("pageUrl", "/board/my");
         model.addAttribute("listTitle", "내가 쓴 글"); // 목록 화면 재사용 : 제목만 바꾼다
         return "board/list";
     }
@@ -90,7 +93,11 @@ public class BoardController {
 
     @PostMapping("/{id}/delete") // 삭제 처리 : POST /board/3/delete
     public String delete(@PathVariable Long id) {
-        postService.delete(id);
+        try {
+            postService.delete(id);
+        } catch (IllegalStateException e) { // [11주차 연습②] 신청자가 있는 모집글
+            return "redirect:/board/" + id + "?deleteError";
+        }
         return "redirect:/board?deleted"; // 목록 + "삭제되었습니다"
     }
 }

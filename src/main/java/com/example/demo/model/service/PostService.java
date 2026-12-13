@@ -1,5 +1,10 @@
 package com.example.demo.model.service;
 
+import java.nio.charset.StandardCharsets;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import com.example.demo.model.repository.EnrollmentRepository;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -27,6 +32,9 @@ public class PostService {
     private PostRepository postRepository;
     @Autowired
     private MemberRepository memberRepository;
+
+    @Autowired
+    private EnrollmentRepository enrollmentRepository;
     @Autowired
     private FileStore fileStore; // [11주차] 포스터 저장
 
@@ -34,8 +42,9 @@ public class PostService {
         return postRepository.findAll(Sort.by(Sort.Direction.DESC, "id"));
     }
 
-    public List<Post> findMine(String username) { // [연습②] 내가 쓴 글 (최신 글이 위로)
-        return postRepository.findByAuthor_UsernameOrderByIdDesc(username);
+    // [연습②] 내가 쓴 글 (최신 글이 위로) + [10주차 연습①] 10개씩
+    public Page<Post> findMine(String username, int page) {
+        return postRepository.findByAuthor_Username(username, pageRequest(page));
     }
 
     public Post write(PostForm form, String username) { // 글쓰기 (작성자 = 로그인한 회원)
@@ -60,6 +69,9 @@ public class PostService {
                 || form.getContent() == null || form.getContent().isBlank()) {
             throw new IllegalArgumentException("제목과 내용을 모두 입력하세요.");
         }
+        if (form.getContent().getBytes(StandardCharsets.UTF_8).length > 65535) {
+            throw new IllegalArgumentException("내용이 너무 깁니다. (한글 약 2만 자까지)");
+        }
         if (form.getTitle().trim().length() > 100) {
             throw new IllegalArgumentException("제목은 100자까지 입력할 수 있습니다.");
         }
@@ -68,12 +80,19 @@ public class PostService {
     public static final int PAGE_SIZE = 10; // 한 페이지에 보여 줄 글 수
 
     // [10주차] 페이지 목록 + 검색 (검색어가 없으면 전체)
-    public Page<Post> findPage(String keyword, int page) {
-        PageRequest pageable = PageRequest.of(Math.max(page, 0), PAGE_SIZE, Sort.by(Sort.Direction.DESC, "id"));
+    public Page<Post> findPage(String keyword, String type, int page) {
+        PageRequest pageable = pageRequest(page);
         if (keyword == null || keyword.isBlank()) { // 앞이 true면 뒤를 실행하지 않음
             return postRepository.findAll(pageable);
         }
+        if ("writer".equals(type)) { // [10주차 연습②] 작성자 검색
+            return postRepository.searchByWriter(keyword.trim(), pageable);
+        }
         return postRepository.search(keyword.trim(), pageable); // 검색 결과도 10개씩
+    }
+
+    private PageRequest pageRequest(int page) { // 최신 글부터 10개씩
+        return PageRequest.of(Math.max(page, 0), PAGE_SIZE, Sort.by(Sort.Direction.DESC, "id"));
     }
 
     // [11주차] 단계 3 : 바구니에 담긴 글들 (번호 목록으로 한 번에)
@@ -86,10 +105,10 @@ public class PostService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "글이 존재하지 않습니다."));
     }
 
-    public Post read(Long id) { // [연습①] 상세 보기용 : 글 1개 + 조회수 1 증가
-        Post post = findById(id); // 없으면 404
-        post.setViewCount(post.getViewCount() + 1);
-        return postRepository.save(post); // id 가 있으니 UPDATE
+    @Transactional
+    public Post read(Long id) { // [연습①] 상세 보기용 : 조회수 1 증가 + 글 1개
+        postRepository.increaseViewCount(id); // 먼저 올리고
+        return findById(id); // 올라간 값을 읽는다 (없으면 404)
     }
 
     public Post findForEdit(Long id) { // 수정 화면에 보여 줄 글
@@ -107,11 +126,26 @@ public class PostService {
         return postRepository.save(post); // id 가 있으니 UPDATE
     }
 
+    @Transactional
     public void delete(Long id) { // 글 삭제
-        Post post = findById(id);
+        // 잠그고 읽는다 : 삭제 중에는 신청·댓글이 끼어들지 못한다
+        Post post = postRepository.findByIdForUpdate(id).orElse(null);
+        if (post == null) {
+            return; // 이미 삭제됨 (버튼 연타)
+        }
         if (!isAdmin())
             checkWriter(post); // 관리자는 누구 글이든 삭제 가능
+        if (enrollmentRepository.existsByPost(post)) { // [11주차 연습②] 신청자가 있으면 삭제 막기
+            throw new IllegalStateException("신청자가 있는 모집글은 삭제할 수 없습니다.");
+        }
         postRepository.delete(post); // DELETE
+        String poster = post.getPosterFile();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                fileStore.delete(poster); // [11주차 연습②] DB 삭제가 확정된 뒤에 파일 삭제
+            }
+        });
     }
 
     private void checkWriter(Post post) { // 로그인한 사람이 글쓴이인지 → 아니면 403

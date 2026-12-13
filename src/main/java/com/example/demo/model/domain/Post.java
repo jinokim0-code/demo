@@ -1,5 +1,6 @@
 package com.example.demo.model.domain;
 
+import org.hibernate.annotations.DynamicUpdate;
 import java.time.LocalDateTime;
 import jakarta.persistence.*;
 import lombok.Data;
@@ -10,6 +11,7 @@ import lombok.ToString;
 
 @Entity // 게시글 엔티티 : posts 테이블
 @Table(name = "posts")
+@DynamicUpdate // 바뀐 칸만 UPDATE : 글 수정이 신청 인원을 옛날 값으로 덮어쓰지 않게
 @Data // set/get/tostring 등 필수 메서드 자동 생성
 public class Post {
     @Id

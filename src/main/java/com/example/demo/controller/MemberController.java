@@ -1,5 +1,7 @@
 package com.example.demo.controller;
 
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
 import java.security.Principal;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,8 +43,15 @@ public class MemberController {
 
     // [6주차] 내 정보 : 로그인한 사람만
     @GetMapping("/mypage")
-    public String mypage(Principal principal, Model model) { // 현재 로그인 사용자
-        Member member = memberService.findByUsername(principal.getName()); // 로그인 아이디로 DB 조회
+    public String mypage(Principal principal, Model model, HttpServletRequest request)
+            throws ServletException { // 현재 로그인 사용자
+        Member member;
+        try {
+            member = memberService.findByUsername(principal.getName()); // 로그인 아이디로 DB 조회
+        } catch (IllegalArgumentException e) { // 그사이 삭제된 계정 → 로그아웃
+            request.logout();
+            return "redirect:/login";
+        }
         model.addAttribute("member", member);
         return "mypage"; // mypage.html 연결
     }

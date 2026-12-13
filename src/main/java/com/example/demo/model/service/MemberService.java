@@ -1,5 +1,7 @@
 package com.example.demo.model.service;
 
+import org.springframework.dao.DataIntegrityViolationException;
+import com.example.demo.model.repository.EnrollmentRepository;
 import java.util.List;
 import java.util.Optional;
 
@@ -31,12 +33,18 @@ public class MemberService implements UserDetailsService { // 로그인을 위�
     @Autowired
     private CommentRepository commentRepository;
 
+    @Autowired
+    private EnrollmentRepository enrollmentRepository;
+
     public Member signup(MemberForm form) { // 회원가입
         // [7주차] 빈 값 검사 : JSON 으로는 필드를 빼고 보낼 수 있다
         if (form.getUsername() == null || form.getUsername().isBlank()
                 || form.getPassword() == null || form.getPassword().isBlank()
                 || form.getName() == null || form.getName().isBlank()) {
             throw new IllegalArgumentException("아이디, 비밀번호, 이름은 필수입니다.");
+        }
+        if (form.getUsername().length() > 50 || form.getName().length() > 50) { // DB 칸 크기
+            throw new IllegalArgumentException("아이디와 이름은 50자까지 입력할 수 있습니다.");
         }
         if (form.getPassword() == null
                 || !form.getPassword().equals(form.getPasswordConfirm())) {
@@ -50,7 +58,11 @@ public class MemberService implements UserDetailsService { // 로그인을 위�
         member.setPassword(passwordEncoder.encode(form.getPassword())); // ★ 암호화
         member.setName(form.getName());
         member.setRole("USER"); // 기본 권한
-        return memberRepository.save(member); // INSERT
+        try {
+            return memberRepository.save(member); // INSERT
+        } catch (DataIntegrityViolationException e) { // 같은 아이디가 동시에 가입
+            throw new IllegalArgumentException("이미 사용 중인 아이디입니다.");
+        }
     }
 
     @Override // 로그인 시 시큐리티가 자동 호출
@@ -105,7 +117,7 @@ public class MemberService implements UserDetailsService { // 로그인을 위�
 
     @PreAuthorize("hasRole('ADMIN')") // 관리자만 실행 가능 (2차 잠금)
     public Member changeRole(Long id, String role) { // 권한 변경 → [7주차] 변경된 회원 반환
-        if (!ROLES.contains(role)) { // 허용된 권한만
+        if (role == null || !ROLES.contains(role)) { // 허용된 권한만
             throw new IllegalArgumentException("허용되지 않는 권한입니다 : " + role);
         }
         Member member = memberRepository.findById(id)
@@ -124,6 +136,9 @@ public class MemberService implements UserDetailsService { // 로그인을 위�
             throw new IllegalArgumentException("작성한 글이나 댓글이 있는 회원은 삭제할 수 없습니다.");
         }
 
+        if (enrollmentRepository.existsByMember(member)) { // [11주차 연습②] 신청 내역이 있으면 삭제 막기
+            throw new IllegalArgumentException("신청 내역이 있는 회원은 삭제할 수 없습니다.");
+        }
         memberRepository.delete(member); // DELETE
     }
 }
