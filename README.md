@@ -84,6 +84,13 @@ public String hello(Model model) {          // model = 화면에 넘길 데이�
 - `/hello.html`로 링크를 걸면 404. `templates` 파일은 컨트롤러 주소(`/hello`)로 열기.
 - DB 설정 전에 JPA 의존성이 있으면 실행 안 됨. `pom.xml`에서 잠깐 주석 처리.
 
+### 실행 화면
+
+<p align="center">
+<img src="docs/images/w2-hello.png" width="80%" alt="`/hello` 실행 화면"><br>
+<sub>`/hello` 실행 화면</sub>
+</p>
+
 ### 핵심 용어
 
 | 용어 | 뜻 |
@@ -253,6 +260,13 @@ public interface TestRepository extends JpaRepository<TestDB, Long> {
 엔티티를 보고 없는 테이블, 컬럼을 만들어 줌. 운영 서버에서는 끄는 게 원칙.
 </details>
 
+### 실행 화면
+
+<p align="center">
+<img src="docs/images/w4-testdb.png" width="80%" alt="`/testdb`: DB의 행을 표로 출력"><br>
+<sub>`/testdb`: DB의 행을 표로 출력</sub>
+</p>
+
 ### 핵심 용어
 
 | 용어 | 뜻 |
@@ -337,6 +351,12 @@ BCrypt는 매번 랜덤 솔트를 써서 결과가 달라짐. <code>matches()</c
 | 가입, 로그인 때 403 | 폼에 `action=`을 써서 CSRF 토큰 빠짐 |
 | 로그인이 계속 실패 | `implements UserDetailsService` 빠짐 |
 | DB 비밀번호가 GitHub에 올라갈 수 있음 | `application-secret.properties`로 분리, `.gitignore`에 추가 |
+
+### 실행 화면
+
+| 로그인 화면 | 내 정보 (DB 정보와 시큐리티 권한) |
+|---|---|
+| <img src="docs/images/w5-login.png" alt="로그인 화면"> | <img src="docs/images/w5-mypage.png" alt="내 정보 (DB 정보와 시큐리티 권한)"> |
 
 ### 핵심 용어
 
@@ -424,6 +444,12 @@ public Member changeRole(Long id, String role) { ... }
 
 - `hasRole("ROLE_ADMIN")`은 에러. `hasRole("ADMIN")`으로 쓰기.
 - DB에서 권한을 바꿔도 그대로. 다시 로그인해야 반영.
+
+### 실행 화면
+
+| 관리자: 회원 관리 | USER가 접근하면 403 |
+|---|---|
+| <img src="docs/images/w6-admin-members.png" alt="관리자: 회원 관리"> | <img src="docs/images/w6-403.png" alt="USER가 접근하면 403"> |
 
 ### 핵심 용어
 
@@ -519,6 +545,13 @@ HTML 검사는 Postman에는 없음.
 ### 헷갈렸던 것
 
 - API인데 로그인 화면이 돌아옴. `/api/`로 시작하는 주소는 302 대신 401을 주도록 설정.
+
+### 실행 화면
+
+<p align="center">
+<img src="docs/images/w7-members-api.png" width="80%" alt="API 버전 관리 화면 (오른쪽에 요청과 응답)"><br>
+<sub>API 버전 관리 화면 (오른쪽에 요청과 응답)</sub>
+</p>
 
 ### 핵심 용어
 
@@ -641,6 +674,12 @@ private void checkWriter(Post post) {
 글을 읽을 때 작성자는 바로 안 가져오고, `getAuthor().getName()`처럼 실제로 쓸 때 조회.
 </details>
 
+### 실행 화면
+
+| 게시판 목록 | 내가 쓴 글에만 수정, 삭제 버튼 |
+|---|---|
+| <img src="docs/images/w9-board-list.png" alt="게시판 목록"> | <img src="docs/images/w9-detail-mine.png" alt="내가 쓴 글에만 수정, 삭제 버튼"> |
+
 ### 핵심 용어
 
 | 용어 | 뜻 |
@@ -751,6 +790,12 @@ spring.jpa.properties.hibernate.default_batch_fetch_size=100
 외래 키 때문에 DB가 거부. 서비스에서 먼저 확인하고 안내 메시지 보여주기.
 </details>
 
+### 실행 화면
+
+| 검색 결과 2페이지 | 댓글 |
+|---|---|
+| <img src="docs/images/w10-search.png" alt="검색 결과 2페이지"> | <img src="docs/images/w10-comments.png" alt="댓글"> |
+
 ### 핵심 용어
 
 | 용어 | 뜻 |
@@ -846,6 +891,12 @@ public int confirm(String username, Collection<Long> postIds) { ... }
 신청한 사람 모르게 내역이 사라지면 안 됨. 댓글은 같이 삭제, 신청은 삭제 막기.
 </details>
 
+### 실행 화면
+
+| 포스터가 있는 모집글 | 신청 바구니 |
+|---|---|
+| <img src="docs/images/w11-recruit.png" alt="포스터가 있는 모집글"> | <img src="docs/images/w11-cart.png" alt="신청 바구니"> |
+
 ### 핵심 용어
 
 | 용어 | 뜻 |
@@ -934,6 +985,13 @@ HTTP는 브라우저가 물어봐야 대답. WebSocket은 서버가 먼저 보�
 
 <code>@Transactional</code>이 없으면 이 리스너는 실행되지 않음.
 </details>
+
+### 실행 화면
+
+<p align="center">
+<img src="docs/images/w12-realtime.png" width="80%" alt="다른 사람이 신청하면 새로고침 없이 자리와 알림이 바뀜"><br>
+<sub>다른 사람이 신청하면 새로고침 없이 자리와 알림이 바뀜</sub>
+</p>
 
 ### 핵심 용어
 
@@ -1031,6 +1089,13 @@ Set<Long> ordered = new TreeSet<>(postIds);  // 번호 순서대로 잠가서 �
 
 충돌이 나면 실패 처리. 선착순처럼 몰리는 곳은 기다리게 하는 비관적 잠금이 맞음.
 </details>
+
+### 실행 화면
+
+<p align="center">
+<img src="docs/images/w13-rush.png" width="80%" alt="30명이 동시에 신청: 정원만큼만 성공(200), 나머지는 409"><br>
+<sub>30명이 동시에 신청: 정원만큼만 성공(200), 나머지는 409</sub>
+</p>
 
 ### 핵심 용어
 
